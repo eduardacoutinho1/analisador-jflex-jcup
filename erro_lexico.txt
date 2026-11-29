@@ -1,0 +1,3 @@
+int preco = 10;
+int qtd = 3 $;
+print(preco * qtd) #;

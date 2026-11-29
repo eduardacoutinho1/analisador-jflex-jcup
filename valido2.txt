@@ -1,0 +1,15 @@
+// escopos aninhados: a variavel de dentro esconde a de fora
+int n = 3;
+float soma = 0;
+bool fim = false;
+
+while (!fim) {
+    float n = 0.5;
+    soma = soma + n;
+    if (soma >= 2) {
+        bool n = true;
+        fim = n;
+    }
+}
+soma = -soma + n;
+print(soma);

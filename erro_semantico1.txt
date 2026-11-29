@@ -1,0 +1,8 @@
+int x = 5;
+int x = 7;
+y = x + 1;
+if (x > 0) {
+    int dentro = x * 2;
+    print(dentro);
+}
+print(dentro);

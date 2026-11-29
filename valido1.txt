@@ -1,0 +1,13 @@
+int x = 10;
+float media = 2.5;
+bool ativo = true;
+
+while (x > 0 && ativo) {
+    if (x / 2 == 0) {
+        x = x - 1;
+    } else {
+        x = x - 2;
+    }
+}
+media = media * x + 1;
+print(media);

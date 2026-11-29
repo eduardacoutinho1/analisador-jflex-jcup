@@ -1,0 +1,44 @@
+TRABALHO 3 - ANALISADOR LEXICO, SINTATICO E SEMANTICO (JFlex + JCup)
+Aspectos Teoricos da Computacao - Prof. Ronaldo Goncalves
+Maria Eduarda Coutinho Angelim - 2324319
+
+ARQUIVOS
+  Lexico.flex                 especificacao do analisador lexico (entrada do JFlex)
+  Sintatico.cup               gramatica e acoes do analisador sintatico (entrada do JCup)
+  Token.java                  token com lexema, linha e coluna
+  No.java                     no da arvore sintatica
+  TabelaSimbolos.java         tabela de simbolos com pilha de escopos
+  Semantico.java              verificacoes semanticas sobre a arvore
+  Erros.java                  coletor dos erros das tres fases
+  Main.java                   programa principal
+  run.sh / run.bat            gera, compila e executa
+  jflex-full-1.9.1.jar        gerador JFlex (mesma versao usada em aula)
+  java-cup-11b.jar            gerador JCup
+  java-cup-11b-runtime.jar    biblioteca de execucao do JCup
+
+  valido1.txt                 declaracoes, while, if/else e expressoes
+  valido2.txt                 escopos aninhados
+  erro_lexico.txt             simbolos fora do alfabeto
+  erro_sintatico1.txt         erros sintaticos com recuperacao
+  erro_sintatico2.txt         erro sintatico sem recuperacao
+  erro_semantico1.txt         declaracao e escopo
+  erro_semantico2.txt         tipos
+  erro_misto.txt              um erro de cada fase no mesmo arquivo
+
+
+  O c[odigo executa quatro passos:
+    1. JFlex le Lexico.flex e gera Scanner.java
+    2. JCup le Sintatico.cup e gera Parser.java e sym.java
+    3. javac compila tudo
+    4. o programa Main analisa o arquivo informado
+
+  Depois de gerado e compilado, basta (Windows):
+    java -cp ".;java-cup-11b-runtime.jar" Main erro_misto.txt
+  No Linux ou Mac, troque o ponto e virgula do classpath por dois pontos.
+
+REQUISITO
+  JDK instalado (java e javac no PATH). Nenhuma outra dependencia.
+
+ARQUIVOS GERADOS
+  Scanner.java, Parser.java, sym.java e os .class sao produzidos pelo script
+  e podem ser apagados a qualquer momento.

@@ -1,0 +1,9 @@
+int total = 0;
+int i = 1 $;
+total = total + ;
+while (i <= 3) {
+    total = total + i;
+    i = i + 1;
+}
+media = total / 2;
+print(total);

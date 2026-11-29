@@ -1,0 +1,204 @@
+import java_cup.runtime.Symbol;
+
+/* ------------------------------------------------------------------
+   Codigo inserido na classe Parser gerada pelo JCup.
+   Trata os erros sintaticos, sempre com linha e coluna.
+   ------------------------------------------------------------------ */
+parser code {:
+
+    /* Fica true quando o parser nao consegue se recuperar de um erro. */
+    public boolean irrecuperavel = false;
+
+    /* Chamado pelo JCup assim que um token fora da ordem valida e lido. */
+    public void syntax_error(Symbol s) {
+        String achado = (s.sym == sym.EOF)
+                      ? "fim do arquivo"
+                      : "'" + ((Token) s.value).lexema + "'";
+        Erros.registrar(Erros.SINTATICO, s.left, s.right, achado + " inesperado" + esperados());
+    }
+
+    /* Chamado quando a recuperacao de erro falha: a analise e encerrada. */
+    public void unrecovered_syntax_error(Symbol s) {
+        irrecuperavel = true;
+    }
+
+    /* As mensagens padrao do JCup (em ingles) sao substituidas pelas de cima. */
+    public void report_error(String mensagem, Object info) { }
+
+    /* Monta o trecho "esperado ..." lendo a tabela de acoes do proprio
+       parser: os tokens que tem acao definida no estado atual (o do topo
+       da pilha) sao exatamente os que seriam aceitos neste ponto. */
+    private String esperados() {
+        int estado = ((Symbol) stack.peek()).parse_state;
+        short[] acoes = action_table()[estado];
+
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (int i = 0; i < acoes.length; i += 2) {
+            if (acoes[i] >= 0 && acoes[i] != sym.error) {
+                ids.add((int) acoes[i]);
+            }
+        }
+
+        if (ids.contains(sym.NUM_INT)) {
+            return "; esperado uma expressao";
+        }
+        if (ids.contains(sym.KW_WHILE)) {
+            return "; esperado um comando" + (ids.contains(sym.FECHA_CHAVE) ? " ou '}'" : "");
+        }
+        if (ids.size() == 1 && ids.get(0) == sym.EOF) {
+            return "; esperado um comando";
+        }
+
+        StringBuilder sb = new StringBuilder();
+        boolean operador = false;
+        for (int id : ids) {
+            if (sym.terminalNames[id].startsWith("OP_") && id != sym.OP_ATRIB) {
+                operador = true;
+            } else {
+                sb.append(sb.length() == 0 ? "" : " ou ").append(nome(id));
+            }
+        }
+        if (operador) {
+            sb.append(sb.length() == 0 ? "" : " ou ").append("um operador");
+        }
+        return "; esperado " + sb;
+    }
+
+    private String nome(int id) {
+        switch (id) {
+            case sym.PONTO_VIRGULA: return "';'";
+            case sym.ABRE_PAR:      return "'('";
+            case sym.FECHA_PAR:     return "')'";
+            case sym.ABRE_CHAVE:    return "'{'";
+            case sym.FECHA_CHAVE:   return "'}'";
+            case sym.OP_ATRIB:      return "'='";
+            case sym.IDENT:         return "identificador";
+            case sym.KW_ELSE:       return "'else'";
+            case sym.EOF:           return "fim do arquivo";
+            default:                return sym.terminalNames[id];
+        }
+    }
+:};
+
+/* ------------------------------------------------------------------
+   Terminais: sao os tokens criados pelo Scanner (arquivo Lexico.flex).
+   Todos carregam um objeto Token com lexema, linha e coluna.
+   ------------------------------------------------------------------ */
+terminal Token KW_INT, KW_FLOAT, KW_BOOL, KW_IF, KW_ELSE, KW_WHILE, KW_PRINT;
+terminal Token KW_TRUE, KW_FALSE;
+terminal Token ABRE_PAR, FECHA_PAR, ABRE_CHAVE, FECHA_CHAVE, PONTO_VIRGULA;
+terminal Token OP_ATRIB, OP_SOMA, OP_SUB, OP_MULT, OP_DIV;
+terminal Token OP_IGUAL, OP_DIFERENTE, OP_MENOR, OP_MAIOR, OP_MENOR_IGUAL, OP_MAIOR_IGUAL;
+terminal Token OP_E, OP_OU, OP_NAO;
+terminal Token NUM_INT, NUM_REAL, IDENT;
+terminal       UMENOS;      /* usado apenas para a precedencia do menos unario */
+
+/* ------------------------------------------------------------------
+   Nao terminais: as variaveis da gramatica.
+   Cada um devolve um No da arvore sintatica.
+   ------------------------------------------------------------------ */
+non terminal No    programa, lista_cmd, comando;
+non terminal No    declaracao, atribuicao, condicional, repeticao, escrita, bloco;
+non terminal No    expr;
+non terminal Token tipo;
+
+/* ------------------------------------------------------------------
+   Precedencia e associatividade, da menor para a maior.
+   Resolvem a ambiguidade da gramatica de expressoes.
+   ------------------------------------------------------------------ */
+precedence left OP_OU;
+precedence left OP_E;
+precedence left OP_IGUAL, OP_DIFERENTE;
+precedence left OP_MENOR, OP_MAIOR, OP_MENOR_IGUAL, OP_MAIOR_IGUAL;
+precedence left OP_SOMA, OP_SUB;
+precedence left OP_MULT, OP_DIV;
+precedence left OP_NAO, UMENOS;
+
+start with programa;
+
+/* ------------------------------------------------------------------
+   Producoes. O codigo entre {: :} e a acao executada na reducao:
+   aqui, cada acao cria o no correspondente da arvore sintatica.
+   ------------------------------------------------------------------ */
+
+programa ::= lista_cmd:l
+             {: RESULT = new No("programa", null, 1, 1);
+                RESULT.filhos.addAll(l.filhos); :}
+           ;
+
+lista_cmd ::= lista_cmd:l comando:c
+              {: l.filhos.add(c);
+                 RESULT = l; :}
+            | /* vazio */
+              {: RESULT = new No("lista", null, 0, 0); :}
+            ;
+
+comando ::= declaracao:c    {: RESULT = c; :}
+          | atribuicao:c    {: RESULT = c; :}
+          | condicional:c   {: RESULT = c; :}
+          | repeticao:c     {: RESULT = c; :}
+          | escrita:c       {: RESULT = c; :}
+          | bloco:c         {: RESULT = c; :}
+          | error PONTO_VIRGULA:p
+            {: RESULT = new No("erro_sintatico", null, p.linha, p.coluna); :}
+          ;
+
+declaracao ::= tipo:t IDENT:id PONTO_VIRGULA
+               {: RESULT = new No("declaracao", null, t.linha, t.coluna,
+                                  new No("tipo", t), new No("id", id)); :}
+             | tipo:t IDENT:id OP_ATRIB expr:e PONTO_VIRGULA
+               {: RESULT = new No("declaracao", null, t.linha, t.coluna,
+                                  new No("tipo", t), new No("id", id), e); :}
+             ;
+
+tipo ::= KW_INT:t     {: RESULT = t; :}
+       | KW_FLOAT:t   {: RESULT = t; :}
+       | KW_BOOL:t    {: RESULT = t; :}
+       ;
+
+atribuicao ::= IDENT:id OP_ATRIB expr:e PONTO_VIRGULA
+               {: RESULT = new No("atribuicao", null, id.linha, id.coluna,
+                                  new No("id", id), e); :}
+             ;
+
+condicional ::= KW_IF:k ABRE_PAR expr:c FECHA_PAR bloco:b
+                {: RESULT = new No("if", null, k.linha, k.coluna, c, b); :}
+              | KW_IF:k ABRE_PAR expr:c FECHA_PAR bloco:b1 KW_ELSE bloco:b2
+                {: RESULT = new No("if", null, k.linha, k.coluna, c, b1, b2); :}
+              ;
+
+repeticao ::= KW_WHILE:k ABRE_PAR expr:c FECHA_PAR bloco:b
+              {: RESULT = new No("while", null, k.linha, k.coluna, c, b); :}
+            ;
+
+escrita ::= KW_PRINT:k ABRE_PAR expr:e FECHA_PAR PONTO_VIRGULA
+            {: RESULT = new No("print", null, k.linha, k.coluna, e); :}
+          ;
+
+bloco ::= ABRE_CHAVE:a lista_cmd:l FECHA_CHAVE
+          {: RESULT = new No("bloco", null, a.linha, a.coluna);
+             RESULT.filhos.addAll(l.filhos); :}
+        ;
+
+expr ::= expr:a OP_OU:op expr:b           {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_E:op expr:b            {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_IGUAL:op expr:b        {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_DIFERENTE:op expr:b    {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_MENOR:op expr:b        {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_MAIOR:op expr:b        {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_MENOR_IGUAL:op expr:b  {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_MAIOR_IGUAL:op expr:b  {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_SOMA:op expr:b         {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_SUB:op expr:b          {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_MULT:op expr:b         {: RESULT = new No("op_binario", op, a, b); :}
+       | expr:a OP_DIV:op expr:b          {: RESULT = new No("op_binario", op, a, b); :}
+       | OP_SUB:op expr:a                 {: RESULT = new No("op_unario", op, a); :}
+         %prec UMENOS
+       | OP_NAO:op expr:a                 {: RESULT = new No("op_unario", op, a); :}
+       | ABRE_PAR expr:e FECHA_PAR        {: RESULT = e; :}
+       | NUM_INT:n                        {: RESULT = new No("int", n); :}
+       | NUM_REAL:n                       {: RESULT = new No("float", n); :}
+       | KW_TRUE:v                        {: RESULT = new No("bool", v); :}
+       | KW_FALSE:v                       {: RESULT = new No("bool", v); :}
+       | IDENT:id                         {: RESULT = new No("id", id); :}
+       ;
